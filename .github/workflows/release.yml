@@ -1,4 +1,4 @@
-name: Güncelleme ve Yayın
+name: Guncelleme ve Yayin
 
 on:
   push:
@@ -7,10 +7,9 @@ on:
   workflow_dispatch:
 
 jobs:
-  # Her push'ta veya tag'de Cloudflare sunucusunu günceller (secret'lar tanımlıysa)
+  # Her push'ta veya tag'de Cloudflare sunucusunu gunceller
   deploy-worker:
     runs-on: ubuntu-latest
-    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -18,15 +17,22 @@ jobs:
           targets: wasm32-unknown-unknown
       - name: worker-build kur
         run: cargo install worker-build --version 0.9.0 --locked
-      - name: D1 Migration ve Worker Deploy
+      - name: D1 Veritabani Tablolari
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: worker
-          command: d1 migrations apply aliexpress-takip --remote && npx wrangler deploy
+          command: d1 migrations apply aliexpress-takip --remote
+      - name: Worker Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: deploy
 
-  # "v*" etiketi atıldığında Windows .exe kurulum dosyasını ve latest.json'ı üretir
+  # "v*" etiketi atildiginda Windows .exe kurulum dosyasini ve latest.json'i uretir
   build-windows:
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -37,9 +43,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - name: tauri-cli kur
         run: cargo install tauri-cli --version "^2" --locked
-      - name: Testleri çalıştır
+      - name: Testleri calistir
         run: cargo test -p takip-core
-      - name: Windows .exe ve Güncelleme Paketi Oluştur
+      - name: Windows .exe ve Guncelleme Paketi Olustur
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -49,6 +55,6 @@ jobs:
           projectPath: app
           tagName: ${{ github.ref_name }}
           releaseName: "AliExpress Takip ${{ github.ref_name }}"
-          releaseBody: "Otomatik oluşturulan Windows güncellemesi."
+          releaseBody: "Otomatik olusturulan Windows guncellemesi."
           releaseDraft: false
           prerelease: false
