@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AliExpress Takip</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo">AT</span>
+        <div>
+          <div class="brand-title">AliExpress Takip</div>
+          <div class="brand-sub" id="status-line">Bağlanıyor…</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-update" class="btn btn-accent hidden">⬆️ Güncelleme var</button>
+        <button id="btn-run-now" class="btn btn-ghost" title="Sırası gelen linkleri hemen kontrol et">🔄 Şimdi Tara</button>
+        <button id="btn-add-open" class="btn btn-primary">+ Link Ekle</button>
+      </div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="links">📦 Ürünler <span id="badge-links" class="badge">0</span></button>
+      <button class="tab" data-tab="changes">🔔 Değişiklikler</button>
+      <button class="tab" data-tab="settings">⚙️ Ayarlar</button>
+    </nav>
+
+    <main class="content">
+      <!-- ÜRÜNLER -->
+      <section id="tab-links" class="panel active">
+        <div class="toolbar">
+          <input id="search-input" type="search" placeholder="Ürün adı, etiket veya ID ara…" />
+          <select id="filter-status">
+            <option value="all">Tüm durumlar</option>
+            <option value="on_sale">Satışta</option>
+            <option value="offline">Satıştan kaldırıldı</option>
+            <option value="no_ship">Gönderim yok</option>
+            <option value="error">Hatalı</option>
+            <option value="paused">Duraklatılmış</option>
+          </select>
+          <select id="filter-tag">
+            <option value="">Tüm etiketler</option>
+          </select>
+          <button id="btn-export" class="btn btn-ghost">📥 Excel (CSV) İndir</button>
+        </div>
+
+        <div class="table-wrap">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th>Ürün</th>
+                <th>Fiyat</th>
+                <th>Stok / Varyasyon</th>
+                <th>Kargo (Hedef)</th>
+                <th>Durum</th>
+                <th>Son Kontrol</th>
+                <th class="right">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="links-tbody"></tbody>
+          </table>
+          <div id="links-empty" class="empty hidden">
+            Henüz takip edilen ürün yok. Sağ üstteki <b>+ Link Ekle</b> butonundan ilk linkini ekleyebilirsin.
+          </div>
+        </div>
+      </section>
+
+      <!-- DEĞİŞİKLİKLER -->
+      <section id="tab-changes" class="panel">
+        <div class="toolbar">
+          <label class="chk"><input type="checkbox" id="chg-important" checked /> Sadece önemli değişiklikler (kurallara uyan)</label>
+          <select id="chg-category">
+            <option value="">Tüm kategoriler</option>
+            <option value="price">💲 Fiyat</option>
+            <option value="stock">📦 Stok</option>
+            <option value="shipping">🚚 Kargo</option>
+            <option value="variant">🧩 Varyasyon</option>
+            <option value="status">🚫 Durum</option>
+            <option value="promotion">🏷️ Kampanya</option>
+            <option value="store">🏪 Satıcı</option>
+          </select>
+          <button id="btn-refresh-changes" class="btn btn-ghost">Yenile</button>
+        </div>
+        <div id="changes-list" class="changes-list"></div>
+      </section>
+
+      <!-- AYARLAR -->
+      <section id="tab-settings" class="panel">
+        <div class="settings-grid">
+          <div class="card">
+            <h3>1. Sunucu Bağlantısı</h3>
+            <p class="muted">Cloudflare Worker adresini ve erişim anahtarını girin.</p>
+            <label>Sunucu Adresi (URL)
+              <input id="cfg-url" type="url" placeholder="https://aliexpress-takip.kullanici.workers.dev" />
+            </label>
+            <label>Erişim Anahtarı (APP_TOKEN)
+              <input id="cfg-token" type="password" placeholder="Sunucuya koyduğunuz gizli şifre" />
+            </label>
+            <div class="row">
+              <button id="btn-save-conn" class="btn btn-primary">Bağlan ve Kaydet</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>2. AliExpress API</h3>
+            <p class="muted">AliExpress Open Platform uygulamanızın bilgileri.</p>
+            <label>App Key
+              <input id="set-ae-key" type="text" placeholder="Örn: 508123" />
+            </label>
+            <label>App Secret
+              <input id="set-ae-secret" type="password" placeholder="Gizli anahtar" />
+            </label>
+            <div class="row">
+              <button id="btn-save-ae" class="btn btn-ghost">Anahtarları Kaydet</button>
+              <button id="btn-ae-auth" class="btn btn-primary">AliExpress Hesabını Bağla</button>
+              <button id="btn-ae-disconnect" class="btn btn-danger hidden">Bağlantıyı Kes</button>
+            </div>
+            <div id="ae-status-box" class="info-box muted">Durum bilinmiyor</div>
+          </div>
+
+          <div class="card">
+            <h3>3. Telegram Bildirimleri</h3>
+            <p class="muted">@BotFather'dan aldığınız bot anahtarını girin, sonra bota Telegram'dan <code>/start</code> yazıp "Sohbeti Bul"a basın.</p>
+            <label>Bot Token
+              <input id="set-tg-token" type="password" placeholder="123456:ABC-DEF..." />
+            </label>
+            <label>Chat ID (otomatik dolar)
+              <input id="set-tg-chat" type="text" placeholder="Örn: 987654321" />
+            </label>
+            <div class="row">
+              <button id="btn-tg-save" class="btn btn-ghost">Kaydet</button>
+              <button id="btn-tg-detect" class="btn btn-primary">Sohbeti Otomatik Bul</button>
+              <button id="btn-tg-test" class="btn btn-ghost">Test Mesajı</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>4. Takip, Günlük Özet ve Sessiz Saatler</h3>
+            <div class="two-col">
+              <label>Hedef Ülke (ISO)
+                <input id="set-ship-to" type="text" value="US" maxlength="2" />
+              </label>
+              <label>Para Birimi
+                <input id="set-currency" type="text" value="USD" maxlength="3" />
+              </label>
+            </div>
+            <div class="two-col">
+              <label>Günlük Özet Saati (0-23)
+                <input id="set-sum-hour" type="number" min="0" max="23" value="9" />
+              </label>
+              <label class="chk" style="margin-top:24px">
+                <input id="set-sum-on" type="checkbox" checked /> Günlük özet aktif
+              </label>
+            </div>
+            <div class="two-col">
+              <label>Sessiz Başlangıç (saat)
+                <input id="set-q-start" type="number" min="0" max="23" placeholder="0" />
+              </label>
+              <label>Sessiz Bitiş (saat)
+                <input id="set-q-end" type="number" min="0" max="23" placeholder="8" />
+              </label>
+            </div>
+            <div class="row">
+              <button id="btn-save-general" class="btn btn-primary">Ayarları Kaydet</button>
+              <button id="btn-send-summary" class="btn btn-ghost">Şimdi Özet Gönder</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3>5. Uygulama ve Güncelleme</h3>
+            <p class="muted">Mevcut sürüm: <b id="app-ver">-</b></p>
+            <div class="row">
+              <button id="btn-check-update" class="btn btn-ghost">Güncellemeleri Denetle</button>
+            </div>
+            <div id="update-msg" class="muted" style="margin-top:8px"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: LİNK EKLE -->
+  <div id="modal-add" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3>Yeni Link Ekle</h3>
+        <button class="icon-btn" data-close="modal-add">✕</button>
+      </div>
+      <label>AliExpress Linkleri (her satıra bir link, toplu yapıştırabilirsiniz)
+        <textarea id="add-urls" rows="6" placeholder="https://www.aliexpress.com/item/100500....html"></textarea>
+      </label>
+      <div class="two-col">
+        <label>Özel Etiket / İsim (isteğe bağlı)
+          <input id="add-label" type="text" placeholder="Örn: Kablosuz Kulaklık" />
+        </label>
+        <label>Grup / Kategori Etiketi (isteğe bağlı)
+          <input id="add-tag" type="text" placeholder="Örn: Elektronik" />
+        </label>
+      </div>
+      <div class="two-col">
+        <label>Kontrol Aralığı (dakika, en az 60)
+          <input id="add-interval" type="number" min="60" value="60" />
+        </label>
+        <label>Fiyat Değişim Eşiği (%, 0 = hepsi)
+          <input id="add-price-pct" type="number" min="0" step="0.5" value="0" />
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close="modal-add">İptal</button>
+        <button id="btn-add-submit" class="btn btn-primary">Ekle</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: LİNK KURALLARI -->
+  <div id="modal-rules" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h3 id="rules-title">Link Kuralları</h3>
+        <button class="icon-btn" data-close="modal-rules">✕</button>
+      </div>
+      <input type="hidden" id="rules-link-id" />
+      <div class="two-col">
+        <label>Özel İsim
+          <input id="r-label" type="text" />
+        </label>
+        <label>Grup / Etiket
+          <input id="r-tag" type="text" />
+        </label>
+      </div>
+      <div class="two-col">
+        <label>Kontrol Sıklığı (dk, min 60)
+          <input id="r-interval" type="number" min="60" value="60" />
+        </label>
+        <label class="chk" style="margin-top:24px">
+          <input id="r-muted" type="checkbox" /> Bildirimleri sustur (yine de kaydet)
+        </label>
+      </div>
+      <hr class="sep" />
+      <div class="rules-grid">
+        <label class="chk"><input id="r-w-price" type="checkbox" /> Fiyat değişimleri</label>
+        <label>Fiyat eşiği (%) <input id="r-price-pct" type="number" min="0" step="0.5" value="0" /></label>
+        <label class="chk"><input id="r-w-stock" type="checkbox" /> Stok bitti / geldi</label>
+        <label>Düşük stok uyarısı (&lt; adet) <input id="r-stock-low" type="number" min="0" placeholder="Kapalı" /></label>
+        <label class="chk"><input id="r-every-stock" type="checkbox" /> Her stok adedi değişimi</label>
+        <label class="chk"><input id="r-w-variants" type="checkbox" /> Varyasyon eklendi / silindi</label>
+        <label class="chk"><input id="r-w-status" type="checkbox" /> Ürün satıştan kalktı / geldi</label>
+        <label class="chk"><input id="r-w-shipping" type="checkbox" /> Kargo &amp; ülke takibi</label>
+        <label>Kargo ücreti eşiği ($) <input id="r-ship-fee" type="number" min="0" step="0.5" value="0" /></label>
+        <label>Teslim süresi eşiği (gün) <input id="r-ship-days" type="number" min="1" value="1" /></label>
+        <label class="chk"><input id="r-w-promo" type="checkbox" /> İndirim / kampanya</label>
+        <label class="chk"><input id="r-w-store" type="checkbox" /> Satıcı değişimi</label>
+        <label class="chk"><input id="r-w-title" type="checkbox" /> Başlık değişimi</label>
+        <label class="chk"><input id="r-w-orders" type="checkbox" /> Sipariş sayısı değişimi</label>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-ghost" data-close="modal-rules">Kapat</button>
+        <button id="btn-rules-save" class="btn btn-primary">Kaydet</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ÜRÜN DETAYI -->
+  <div id="modal-detail" class="modal hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-head">
+        <div>
+          <h3 id="det-title">Ürün Detayı</h3>
+          <div id="det-sub" class="muted"></div>
+        </div>
+        <div class="row">
+          <button id="det-open-browser" class="btn btn-ghost">🌐 Tarayıcıda Aç (Yedek)</button>
+          <button id="det-check-now" class="btn btn-primary">🔄 Şimdi Kontrol Et</button>
+          <button class="icon-btn" data-close="modal-detail">✕</button>
+        </div>
+      </div>
+
+      <div id="det-chart-wrap" class="chart-wrap"></div>
+
+      <h4>Varyasyonlar (SKU)</h4>
+      <div class="table-wrap small-scroll">
+        <table class="tbl">
+          <thead><tr><th>Varyasyon</th><th>Liste Fiyatı</th><th>Satış Fiyatı</th><th>Stok</th><th>Durum</th></tr></thead>
+          <tbody id="det-skus"></tbody>
+        </table>
+      </div>
+
+      <h4>Kargo Seçenekleri</h4>
+      <div class="table-wrap small-scroll">
+        <table class="tbl">
+          <thead><tr><th>Kargo Firması</th><th>Ücret</th><th>Tahmini Süre</th><th>Depo</th></tr></thead>
+          <tbody id="det-ship"></tbody>
+        </table>
+      </div>
+
+      <h4>Son Değişiklikler</h4>
+      <div id="det-changes" class="changes-list small-scroll"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="app.js"></script>
+</body>
+</html>

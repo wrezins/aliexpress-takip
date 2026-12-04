@@ -1,0 +1,8 @@
+target/
+worker/build/
+worker/target/
+node_modules/
+.wrangler/
+*.key
+.env
+.dev.vars

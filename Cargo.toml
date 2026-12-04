@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = ["core", "app/src-tauri"]
+# worker WASM hedefi için ayrı derlenir (bkz. worker/Cargo.toml)
+exclude = ["worker"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

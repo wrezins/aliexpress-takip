@@ -1,0 +1,54 @@
+name: Güncelleme ve Yayın
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+jobs:
+  # Her push'ta veya tag'de Cloudflare sunucusunu günceller (secret'lar tanımlıysa)
+  deploy-worker:
+    runs-on: ubuntu-latest
+    if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: worker-build kur
+        run: cargo install worker-build --version 0.9.0 --locked
+      - name: D1 Migration ve Worker Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: worker
+          command: d1 migrations apply aliexpress-takip --remote && npx wrangler deploy
+
+  # "v*" etiketi atıldığında Windows .exe kurulum dosyasını ve latest.json'ı üretir
+  build-windows:
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: tauri-cli kur
+        run: cargo install tauri-cli --version "^2" --locked
+      - name: Testleri çalıştır
+        run: cargo test -p takip-core
+      - name: Windows .exe ve Güncelleme Paketi Oluştur
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_name }}
+          releaseName: "AliExpress Takip ${{ github.ref_name }}"
+          releaseBody: "Otomatik oluşturulan Windows güncellemesi."
+          releaseDraft: false
+          prerelease: false
